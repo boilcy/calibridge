@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+.sisyphus/
+dist/
+build/
+*.egg-info/
+frames/
+captures/
+calibration-output/
