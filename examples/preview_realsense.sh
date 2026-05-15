@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BOARD_METADATA="${BOARD_METADATA:-examples/out/charuco-a4.pdf.json}"
+BOARD_METADATA="${BOARD_METADATA:-examples/out/board3x4.pdf.json}"
 
 if [ "$#" -lt 1 ]; then
   echo "usage: $0 SERIAL [SERIAL ...]" >&2
