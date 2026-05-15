@@ -6,10 +6,10 @@ from typing import Mapping, Sequence
 
 import numpy as np
 
-from calibrs.errors import CalibrsError, fail
-from calibrs.io import collect_images, load_image
-from calibrs.pose import BoardSpec, estimate_pose_for_frame, load_intrinsics
-from calibrs.transforms import average_transforms, invert_transform, parse_transform, transform_payload
+from calibridge.errors import CalibridgeError, fail
+from calibridge.io import collect_images, load_image
+from calibridge.pose import BoardSpec, estimate_pose_for_frame, load_intrinsics
+from calibridge.transforms import average_transforms, invert_transform, parse_transform, transform_payload
 
 Array = np.ndarray
 
@@ -67,7 +67,7 @@ def single_from_images(
                 min_markers=min_markers,
                 min_corners=min_corners,
             )
-        except CalibrsError as exc:
+        except CalibridgeError as exc:
             observations.append({"image": str(image_path), "error": str(exc)})
             continue
         estimates.append(estimate.camera_from_board)
@@ -160,7 +160,7 @@ def multi_from_images(
                     min_markers=min_markers,
                     min_corners=min_corners,
                 )
-            except CalibrsError as exc:
+            except CalibridgeError as exc:
                 obs.setdefault("errors", {})[camera.serial] = str(exc)  # type: ignore[index]
                 continue
             poses[camera.serial] = estimate.camera_from_board

@@ -7,7 +7,7 @@ from typing import Iterable
 
 import cv2
 
-from calibrs.errors import fail
+from calibridge.errors import fail
 
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}

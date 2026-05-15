@@ -11,8 +11,8 @@ from typing import Sequence
 import cv2
 import numpy as np
 
-from calibrs.board import PAGE_SIZES_MM, generate_board
-from calibrs.calibration import (
+from calibridge.board import PAGE_SIZES_MM, generate_board
+from calibridge.calibration import (
     expected_camera_pairs,
     missing_pair_names,
     multi_from_images,
@@ -21,11 +21,11 @@ from calibrs.calibration import (
     single_from_images,
     with_world_transforms,
 )
-from calibrs.cameras import list_devices, start_camera, stop_all, warmup
-from calibrs.errors import CalibrsError
-from calibrs.io import load_image, save_json
-from calibrs.pose import BoardSpec, estimate_pose_for_frame, load_board_spec, load_intrinsics
-from calibrs.transforms import average_transforms, invert_transform, transform_payload
+from calibridge.cameras import list_devices, start_camera, stop_all, warmup
+from calibridge.errors import CalibridgeError
+from calibridge.io import load_image, save_json
+from calibridge.pose import BoardSpec, estimate_pose_for_frame, load_board_spec, load_intrinsics
+from calibridge.transforms import average_transforms, invert_transform, transform_payload
 
 SAFE_FILENAME_PATTERN = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -98,7 +98,7 @@ def add_board_options(parser: argparse.ArgumentParser) -> None:
 def add_detection_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--min-markers", type=bounded_int("min-markers", 1, 10000), default=1)
     parser.add_argument("--min-corners", type=bounded_int("min-corners", 1, 10000), default=6)
-    parser.add_argument("--board-metadata", type=Path, help="JSON metadata emitted by calibrs board")
+    parser.add_argument("--board-metadata", type=Path, help="JSON metadata emitted by calibridge board")
     add_board_options(parser)
 
 
@@ -153,7 +153,7 @@ def command_record(args: argparse.Namespace) -> int:
             frame = camera.read(args.timeout_ms)
             path = args.output_dir / f"{safe_filename(args.serial)}_{index:04d}.png"
             if not cv2.imwrite(str(path), frame):
-                raise CalibrsError(f"failed to write {path}")
+                raise CalibridgeError(f"failed to write {path}")
             metadata["frames"].append(str(path))
             if args.interval > 0 and index + 1 < args.count:
                 time.sleep(args.interval)
@@ -218,7 +218,7 @@ def command_single_realtime(args: argparse.Namespace) -> int:
                     min_markers=args.min_markers,
                     min_corners=args.min_corners,
                 )
-            except CalibrsError as exc:
+            except CalibridgeError as exc:
                 observations.append({"index": index, "error": str(exc)})
                 continue
             estimates.append(estimate.camera_from_board)
@@ -251,11 +251,11 @@ def parse_live_camera(value: str, default_backend: str | None) -> tuple[str, str
     elif default_backend is not None:
         backend, serial = default_backend, value
     else:
-        raise CalibrsError("--camera must be BACKEND=SERIAL unless --backend is provided")
+        raise CalibridgeError("--camera must be BACKEND=SERIAL unless --backend is provided")
     if backend not in {"realsense", "orbbec"}:
-        raise CalibrsError("camera backend must be realsense or orbbec")
+        raise CalibridgeError("camera backend must be realsense or orbbec")
     if not serial:
-        raise CalibrsError("camera serial cannot be empty")
+        raise CalibridgeError("camera serial cannot be empty")
     return backend, serial
 
 
@@ -263,9 +263,9 @@ def command_multi_realtime(args: argparse.Namespace) -> int:
     board = board_spec_for_pose(args)
     specs = [parse_live_camera(value, args.backend) for value in args.camera]
     if len(specs) < 2:
-        raise CalibrsError("multi-camera realtime calibration requires at least two cameras")
+        raise CalibridgeError("multi-camera realtime calibration requires at least two cameras")
     if len({serial for _, serial in specs}) != len(specs):
-        raise CalibrsError("camera serials must be unique")
+        raise CalibridgeError("camera serials must be unique")
     cameras = [start_camera(backend, serial, args.width, args.height, args.fps) for backend, serial in specs]
     per_camera: dict[str, list[np.ndarray]] = {camera.serial: [] for camera in cameras}
     pair_estimates: dict[tuple[str, str], list[np.ndarray]] = {}
@@ -287,7 +287,7 @@ def command_multi_realtime(args: argparse.Namespace) -> int:
                         min_markers=args.min_markers,
                         min_corners=args.min_corners,
                     )
-                except CalibrsError as exc:
+                except CalibridgeError as exc:
                     obs.setdefault("errors", {})[camera.serial] = str(exc)  # type: ignore[index]
                     continue
                 poses[camera.serial] = estimate.camera_from_board
@@ -308,13 +308,13 @@ def command_multi_realtime(args: argparse.Namespace) -> int:
         stop_all(cameras)
 
     if not pair_estimates:
-        raise CalibrsError("no realtime frame produced valid poses for at least two cameras")
+        raise CalibridgeError("no realtime frame produced valid poses for at least two cameras")
     missing_cameras = [serial for serial, transforms in per_camera.items() if not transforms]
     if missing_cameras:
-        raise CalibrsError("no valid board pose for cameras: " + ", ".join(missing_cameras))
+        raise CalibridgeError("no valid board pose for cameras: " + ", ".join(missing_cameras))
     missing_pairs = missing_pair_names(expected_camera_pairs([camera.serial for camera in cameras]), pair_estimates)
     if missing_pairs:
-        raise CalibrsError("missing valid observations for camera pairs: " + ", ".join(missing_pairs))
+        raise CalibridgeError("missing valid observations for camera pairs: " + ", ".join(missing_pairs))
     pairs = {}
     for (source, target), transforms in pair_estimates.items():
         target_from_source = average_transforms(transforms)  # type: ignore[arg-type]
@@ -347,7 +347,7 @@ def command_multi_realtime(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="calibrs", description="RGB camera extrinsic calibration CLI")
+    parser = argparse.ArgumentParser(prog="calibridge", description="RGB camera extrinsic calibration CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     board = subparsers.add_parser("board", help="generate a printable calibration board")
@@ -432,7 +432,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
-    except CalibrsError as exc:
+    except CalibridgeError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

@@ -9,8 +9,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from calibrs.errors import fail
-from calibrs.pose import BoardSpec, aruco_dictionary, aruco_module, create_charuco_board, create_grid_board, ensure_grayscale, validate_marker_id
+from calibridge.errors import fail
+from calibridge.pose import BoardSpec, aruco_dictionary, aruco_module, create_charuco_board, create_grid_board, ensure_grayscale, validate_marker_id
 
 PAGE_SIZES_MM: dict[str, tuple[float, float]] = {
     "A0": (841.0, 1189.0),

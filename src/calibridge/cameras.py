@@ -6,8 +6,8 @@ from typing import Sequence
 
 import numpy as np
 
-from calibrs.errors import fail
-from calibrs.pose import intrinsics_arrays_from_data
+from calibridge.errors import fail
+from calibridge.pose import intrinsics_arrays_from_data
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,7 @@ def realsense_intrinsics_from_profile(profile: object, fps: int | None) -> dict[
 def start_realsense(serial: str, width: int, height: int, fps: int) -> CameraStream:
     rs = import_optional("pyrealsense2")
     if rs is None:
-        fail("pyrealsense2 is not installed; install calibrs[realsense]")
+        fail("pyrealsense2 is not installed; install calibridge[realsense]")
     pipeline = rs.pipeline()
     config = rs.config()
     config.enable_device(serial)
@@ -239,7 +239,7 @@ def orbbec_intrinsics(profile: object, serial: str, fps: int) -> dict[str, objec
 def start_orbbec(serial: str, width: int, height: int, fps: int) -> CameraStream:
     ob = load_orbbec_module()
     if ob is None:
-        fail("pyorbbecsdk is not installed; install calibrs[orbbec]")
+        fail("pyorbbecsdk is not installed; install calibridge[orbbec]")
     context = ob.Context()
     device = find_orbbec_device(context, serial)
     pipeline = ob.Pipeline(device)

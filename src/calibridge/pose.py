@@ -10,8 +10,8 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from calibrs.errors import fail
-from calibrs.transforms import make_transform, transform_payload
+from calibridge.errors import fail
+from calibridge.transforms import make_transform, transform_payload
 
 Array = NDArray[np.generic]
 

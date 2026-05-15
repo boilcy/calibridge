@@ -3,12 +3,12 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "calibrs"
+name = "calibridge"
 version = "0.1.0"
 description = "Printable calibration boards and RGB camera extrinsic calibration for RealSense and Orbbec devices."
 readme = "README.md"
 requires-python = ">=3.10"
-authors = [{ name = "calibrs contributors" }]
+authors = [{ name = "calibridge contributors" }]
 license = { text = "MIT" }
 dependencies = [
   "numpy>=1.24",
@@ -21,10 +21,20 @@ orbbec = ["pyorbbecsdk2>=2.0.0"]
 all = ["pyrealsense2>=2.55", "pyorbbecsdk2>=2.0.0"]
 
 [project.scripts]
-calibrs = "calibrs.cli:main"
+calibridge = "calibridge.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/calibrs"]
+packages = ["src/calibridge"]
+
+[dependency-groups]
+dev = [
+  "basedpyright>=1.34",
+  "ruff>=0.14",
+]
+
+[tool.uv]
+package = true
+default-groups = ["dev"]
 
 [tool.ruff]
 line-length = 88

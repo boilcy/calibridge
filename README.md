@@ -1,18 +1,24 @@
-# calibrs
+# calibridge
 
-`calibrs` is an installable Python CLI package for printable calibration boards,
+`calibridge` is an installable Python CLI package for printable calibration boards,
 RGB frame capture, and camera extrinsic calibration. Hardware access is limited to
 Intel RealSense and Orbbec cameras; pose estimation is hardware-independent via
-`calibrs.estimate_pose_for_frame`.
+`calibridge.estimate_pose_for_frame`.
 
 ## Install
 
 ```bash
 python -m pip install .
 
+# Recommended for development
+uv sync
+uv run calibridge --help
+
 # Optional hardware backends
 python -m pip install '.[realsense]'
 python -m pip install '.[orbbec]'
+uv sync --extra realsense
+uv sync --extra orbbec
 ```
 
 The base package depends on `opencv-contrib-python` because OpenCV's ArUco module
@@ -22,15 +28,15 @@ which exposes the runtime import module `pyorbbecsdk`.
 ## CLI overview
 
 ```bash
-calibrs --help
-calibrs board --help
-calibrs devices --help
-calibrs record --help
-calibrs pose --help
-calibrs single images --help
-calibrs single realtime --help
-calibrs multi images --help
-calibrs multi realtime --help
+calibridge --help
+calibridge board --help
+calibridge devices --help
+calibridge record --help
+calibridge pose --help
+calibridge single images --help
+calibridge single realtime --help
+calibridge multi images --help
+calibridge multi realtime --help
 ```
 
 ## Generate a printable board
@@ -38,7 +44,7 @@ calibrs multi realtime --help
 A4 and B4 are supported, along with other ISO A/B sizes and Letter.
 
 ```bash
-calibrs board \
+calibridge board \
   --output boards/charuco-a4.pdf \
   --page A4 \
   --kind charuco \
@@ -53,9 +59,9 @@ This also writes `boards/charuco-a4.pdf.json`. Print at 100% scale.
 ## List devices
 
 ```bash
-calibrs devices
-calibrs devices --backend realsense --json
-calibrs devices --backend orbbec --json
+calibridge devices
+calibridge devices --backend realsense --json
+calibridge devices --backend orbbec --json
 ```
 
 The output includes backend, serial number, name, and available device metadata.
@@ -63,7 +69,7 @@ The output includes backend, serial number, name, and available device metadata.
 ## Record RGB frames
 
 ```bash
-calibrs record \
+calibridge record \
   --backend realsense \
   --serial 136622074052 \
   --output-dir captures/cam0 \
@@ -76,7 +82,7 @@ to `metadata.json`.
 ## Estimate pose for one image
 
 ```bash
-calibrs pose \
+calibridge pose \
   --image captures/cam0/0000.png \
   --intrinsics intrinsics-cam0.json \
   --board-metadata boards/charuco-a4.pdf.json \
@@ -87,8 +93,8 @@ Library use:
 
 ```python
 import cv2
-from calibrs import estimate_pose_for_frame
-from calibrs.pose import load_board_spec, load_intrinsics
+from calibridge import estimate_pose_for_frame
+from calibridge.pose import load_board_spec, load_intrinsics
 
 frame = cv2.imread("frame.png")
 board = load_board_spec("boards/charuco-a4.pdf.json")
@@ -105,7 +111,7 @@ adapters only provide an image and intrinsics, making future backends easy to ad
 From images:
 
 ```bash
-calibrs single images \
+calibridge single images \
   --images captures/cam0 \
   --intrinsics intrinsics-cam0.json \
   --board-metadata boards/charuco-a4.pdf.json \
@@ -115,7 +121,7 @@ calibrs single images \
 From realtime hardware frames:
 
 ```bash
-calibrs single realtime \
+calibridge single realtime \
   --backend orbbec \
   --serial CL8A123456 \
   --board-metadata boards/charuco-a4.pdf.json \
@@ -129,7 +135,7 @@ From synchronized image folders. File stems must match across cameras, for
 example `0000.png`, `0001.png` in every folder.
 
 ```bash
-calibrs multi images \
+calibridge multi images \
   --camera cam0=intrinsics-cam0.json=captures/cam0 \
   --camera cam1=intrinsics-cam1.json=captures/cam1 \
   --board-metadata boards/charuco-a4.pdf.json \
@@ -139,7 +145,7 @@ calibrs multi images \
 From realtime hardware frames:
 
 ```bash
-calibrs multi realtime \
+calibridge multi realtime \
   --camera realsense=136622074052 \
   --camera realsense=348122070046 \
   --board-metadata boards/charuco-a4.pdf.json \
