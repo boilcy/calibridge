@@ -32,6 +32,7 @@ calibridge --help
 calibridge board --help
 calibridge devices --help
 calibridge record --help
+calibridge preview --help
 calibridge pose --help
 calibridge single images --help
 calibridge single realtime --help
@@ -78,6 +79,30 @@ calibridge record \
 
 Only RGB/color frames are recorded. Intrinsics from the hardware stream are saved
 to `metadata.json`.
+
+## Realtime pose preview
+
+Preview the current board pose from one or more cameras. Each camera tile draws
+the estimated board axes into the image; multiple cameras are shown in one window.
+
+```bash
+calibridge preview \
+  --camera realsense=136622074052 \
+  --camera realsense=348122070046 \
+  --board-metadata boards/charuco-a4.pdf.json
+```
+
+Press `q` or `Esc` to exit. For headless checks, render a finite number of frames
+without opening a window:
+
+```bash
+calibridge preview \
+  --camera realsense=136622074052 \
+  --board-metadata boards/charuco-a4.pdf.json \
+  --max-frames 1 \
+  --no-window \
+  --output-frame preview.png
+```
 
 ## Estimate pose for one image
 

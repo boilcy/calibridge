@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import re
 import sys
 import time
@@ -21,10 +22,11 @@ from calibridge.calibration import (
     single_from_images,
     with_world_transforms,
 )
-from calibridge.cameras import list_devices, start_camera, stop_all, warmup
+from calibridge.cameras import CameraStream, list_devices, start_camera, stop_all, warmup
 from calibridge.errors import CalibridgeError
 from calibridge.io import load_image, save_json
 from calibridge.pose import BoardSpec, estimate_pose_for_frame, load_board_spec, load_intrinsics
+from calibridge.preview import draw_pose_preview, tile_images
 from calibridge.transforms import average_transforms, invert_transform, transform_payload
 
 SAFE_FILENAME_PATTERN = re.compile(r"[^A-Za-z0-9_.-]+")
@@ -346,6 +348,98 @@ def command_multi_realtime(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_preview_frame(path: Path, image: np.ndarray, *, overwrite: bool) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if overwrite:
+        if not cv2.imwrite(str(path), image):
+            raise CalibridgeError(f"failed to write {path}")
+        return
+
+    ok, encoded = cv2.imencode(path.suffix, image)
+    if not ok:
+        raise CalibridgeError(f"failed to encode {path}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd: int | None = None
+    try:
+        fd = os.open(path, flags, 0o600)
+        with os.fdopen(fd, "wb") as file:
+            fd = None
+            file.write(np.asarray(encoded).tobytes())
+    except FileExistsError:
+        raise CalibridgeError(f"{path} already exists; pass --force-output to overwrite it") from None
+    except OSError as exc:
+        raise CalibridgeError(f"failed to create {path}: {exc}") from None
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def command_preview(args: argparse.Namespace) -> int:
+    if args.no_window and args.max_frames == 0:
+        raise CalibridgeError("--no-window requires --max-frames")
+    board = board_spec_for_pose(args)
+    specs = [parse_live_camera(value, args.backend) for value in args.camera]
+    if len({serial for _, serial in specs}) != len(specs):
+        raise CalibridgeError("camera serials must be unique")
+
+    cameras: list[CameraStream] = []
+    try:
+        for backend, serial in specs:
+            cameras.append(start_camera(backend, serial, args.width, args.height, args.fps))
+        warmup(cameras, args.warmup, args.timeout_ms)
+        frame_index = 0
+        last_canvas = None
+        while args.max_frames == 0 or frame_index < args.max_frames:
+            previews = []
+            for camera in cameras:
+                frame = camera.read(args.timeout_ms)
+                camera_matrix, dist_coeffs = camera.intrinsics_arrays()
+                result = draw_pose_preview(
+                    frame,
+                    label=f"{camera.backend}:{camera.serial}",
+                    board=board,
+                    camera_matrix=camera_matrix,
+                    dist_coeffs=dist_coeffs,
+                    min_markers=args.min_markers,
+                    min_corners=args.min_corners,
+                    axis_length=args.axis_length,
+                )
+                previews.append(result.image)
+            canvas = tile_images(previews, args.tile_width)
+            draw_preview_footer(canvas)
+            last_canvas = canvas
+
+            if not args.no_window:
+                cv2.imshow(args.window_name, canvas)
+                key = cv2.waitKey(1) & 0xFF
+                if key in (27, ord("q")):
+                    break
+            frame_index += 1
+
+        if args.output_frame is not None and last_canvas is not None:
+            write_preview_frame(args.output_frame, last_canvas, overwrite=args.force_output)
+    finally:
+        stop_all(cameras)
+        if not args.no_window:
+            cv2.destroyAllWindows()
+    return 0
+
+
+def draw_preview_footer(image: np.ndarray) -> None:
+    text = "calibridge preview | board axes: X red, Y green, Z blue | press q or Esc to quit"
+    cv2.rectangle(image, (0, image.shape[0] - 32), (image.shape[1], image.shape[0]), (0, 0, 0), -1)
+    cv2.putText(
+        image,
+        text,
+        (10, image.shape[0] - 10),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.55,
+        (230, 230, 230),
+        1,
+        cv2.LINE_AA,
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="calibridge", description="RGB camera extrinsic calibration CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -373,6 +467,24 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("--count", type=bounded_int("count", 1, 100000), default=30)
     record.add_argument("--interval", type=bounded_float("interval", 0.0, 86400.0), default=0.0)
     record.set_defaults(func=command_record)
+
+    preview = subparsers.add_parser("preview", help="preview live board pose from one or more cameras")
+    preview.add_argument("--camera", action="append", required=True, help="BACKEND=SERIAL, or SERIAL when --backend is set; repeat for each camera")
+    preview.add_argument("--backend", choices=["realsense", "orbbec"], help="default backend for --camera SERIAL values")
+    preview.add_argument("--width", type=bounded_int("width", 1, 8192), default=1280)
+    preview.add_argument("--height", type=bounded_int("height", 1, 8192), default=720)
+    preview.add_argument("--fps", type=bounded_int("fps", 1, 240), default=30)
+    preview.add_argument("--timeout-ms", type=bounded_int("timeout-ms", 1, 60000), default=5000)
+    preview.add_argument("--warmup", type=bounded_int("warmup", 0, 1000), default=15)
+    preview.add_argument("--axis-length", type=bounded_float("axis-length", 1e-6, 10.0), default=0.05, help="drawn pose axis length in meters")
+    preview.add_argument("--tile-width", type=bounded_int("tile-width", 160, 4096), default=640, help="maximum displayed width per camera tile")
+    preview.add_argument("--window-name", default="calibridge preview")
+    preview.add_argument("--max-frames", type=bounded_int("max-frames", 0, 100000), default=0, help="0 means run until q/Esc")
+    preview.add_argument("--output-frame", type=Path, help="write the last rendered preview frame")
+    preview.add_argument("--force-output", action="store_true", help="allow --output-frame to overwrite an existing file")
+    preview.add_argument("--no-window", action="store_true", help="render without cv2.imshow; useful for headless checks with --output-frame")
+    add_detection_options(preview)
+    preview.set_defaults(func=command_preview)
 
     pose = subparsers.add_parser("pose", help="estimate board pose for one image")
     pose.add_argument("--image", type=Path, required=True)

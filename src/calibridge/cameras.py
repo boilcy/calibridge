@@ -71,17 +71,37 @@ def list_realsense_devices() -> list[DeviceInfo]:
     rs = import_optional("pyrealsense2")
     if rs is None:
         return []
-    devices: list[DeviceInfo] = []
-    for index, device in enumerate(rs.context().query_devices()):
-        serial = realsense_info(device, rs.camera_info.serial_number) or f"device-{index}"
-        name = realsense_info(device, rs.camera_info.name) or "RealSense"
-        details = {
-            "product_line": realsense_info(device, rs.camera_info.product_line),
-            "firmware_version": realsense_info(device, rs.camera_info.firmware_version),
-            "physical_port": realsense_info(device, rs.camera_info.physical_port),
-        }
-        devices.append(DeviceInfo("realsense", serial, name, {k: v for k, v in details.items() if v}))
-    return devices
+    devices: dict[str, DeviceInfo] = {}
+    pipelines: list[object] = []
+    try:
+        for _ in range(8):
+            pipeline = rs.pipeline()
+            config = rs.config()
+            config.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
+            try:
+                profile = pipeline.start(config)
+            except RuntimeError:
+                break
+            pipelines.append(pipeline)
+            device = profile.get_device()
+            serial = realsense_info(device, rs.camera_info.serial_number)
+            if serial is None:
+                continue
+            name = realsense_info(device, rs.camera_info.name) or "RealSense"
+            details = {
+                "product_line": realsense_info(device, rs.camera_info.product_line),
+                "firmware_version": realsense_info(device, rs.camera_info.firmware_version),
+                "physical_port": realsense_info(device, rs.camera_info.physical_port),
+                "source": "pyrealsense2 stream probe",
+            }
+            devices[serial] = DeviceInfo("realsense", serial, name, {k: v for k, v in details.items() if v})
+    finally:
+        for pipeline in pipelines:
+            try:
+                pipeline.stop()  # type: ignore[attr-defined]
+            except RuntimeError:
+                pass
+    return [devices[serial] for serial in sorted(devices)]
 
 
 def realsense_intrinsics_from_profile(profile: object, fps: int | None) -> dict[str, object]:
