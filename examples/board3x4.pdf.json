@@ -1,0 +1,22 @@
+{
+  "dictionary": "DICT_4X4_50",
+  "kind": "charuco",
+  "marker_length": 0.05,
+  "page": {
+    "dpi": 300,
+    "height_mm": 297.0,
+    "margin_mm": 5.0,
+    "width_mm": 210.0
+  },
+  "placement_px": {
+    "height": 2835,
+    "width": 2126,
+    "x": 177,
+    "y": 336
+  },
+  "print_scale": 1.0,
+  "square_length": 0.06,
+  "squares_x": 3,
+  "squares_y": 4,
+  "warning": "Print at 100% / actual size. Do not use fit-to-page unless scale_to_fit was intentional."
+}
